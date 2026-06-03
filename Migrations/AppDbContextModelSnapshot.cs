@@ -22,6 +22,48 @@ namespace InventorySystem.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("InventorySystem.Models.Category", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Categories");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Description = "Хүнсний болон ундааны бүтээгдэхүүнүүд",
+                            Name = "Хоол хүнс"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Description = "Цахилгаан болон электрон бараа бүтээгдэхүүн",
+                            Name = "Электроник"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Description = "Оффис болон сургалтын хэрэглэгдэхүүн",
+                            Name = "Бичиг хэрэг"
+                        });
+                });
+
             modelBuilder.Entity("InventorySystem.Models.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -30,16 +72,19 @@ namespace InventorySystem.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18,2)");
@@ -49,7 +94,57 @@ namespace InventorySystem.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.ToTable("Products");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CategoryId = 3,
+                            CreatedAt = new DateTime(2026, 6, 3, 3, 34, 31, 325, DateTimeKind.Utc).AddTicks(5495),
+                            IsActive = true,
+                            Name = "Дэвтэр A4",
+                            Price = 2500m,
+                            StockQuantity = 100
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CategoryId = 3,
+                            CreatedAt = new DateTime(2026, 6, 3, 3, 34, 31, 325, DateTimeKind.Utc).AddTicks(5498),
+                            IsActive = true,
+                            Name = "Үзэг",
+                            Price = 500m,
+                            StockQuantity = 200
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CategoryId = 2,
+                            CreatedAt = new DateTime(2026, 6, 3, 3, 34, 31, 325, DateTimeKind.Utc).AddTicks(5500),
+                            IsActive = true,
+                            Name = "Тоног",
+                            Price = 199000m,
+                            StockQuantity = 15
+                        });
+                });
+
+            modelBuilder.Entity("InventorySystem.Models.Product", b =>
+                {
+                    b.HasOne("InventorySystem.Models.Category", "Category")
+                        .WithMany("Products")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("InventorySystem.Models.Category", b =>
+                {
+                    b.Navigation("Products");
                 });
 #pragma warning restore 612, 618
         }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using InventorySystem.Data;
 using InventorySystem.Models;
+using InventorySystem.DTOs;
 
 namespace InventorySystem.Controllers;
 
@@ -11,75 +12,98 @@ public class ProductsController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public ProductsController(AppDbContext context)
-    {
-        _context = context;
-    }
+    public ProductsController(AppDbContext ctx) => _context = ctx;
 
-    // GET: api/products
+    // GET all
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Product>>> GetProducts()
+    public async Task<ActionResult<IEnumerable<ProductResponseDto>>> GetProducts()
     {
-        return await _context.Products.ToListAsync();
+        var products = await _context.Products
+            .Include(p => p.Category)
+            .Where(p => p.IsActive)
+            .Select(p => new ProductResponseDto
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Price = p.Price,
+                StockQuantity = p.StockQuantity,
+                CategoryName = p.Category != null ? p.Category.Name : "",
+                IsActive = p.IsActive
+            })
+            .ToListAsync();
+
+        return Ok(products);
     }
 
-    // GET: api/products/1
+    // GET by id
     [HttpGet("{id}")]
-    public async Task<ActionResult<Product>> GetProduct(int id)
+    public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
     {
-        var product = await _context.Products.FindAsync(id);
+        var p = await _context.Products
+            .Include(p => p.Category)
+            .FirstOrDefaultAsync(p => p.Id == id);
 
-        if (product == null)
-            return NotFound("Product not found");
+        if (p == null) return NotFound("Бараа олдсонгүй");
 
-        return product;
+        return Ok(new ProductResponseDto
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Price = p.Price,
+            StockQuantity = p.StockQuantity,
+            CategoryName = p.Category != null ? p.Category.Name : "",
+            IsActive = p.IsActive
+        });
     }
 
-    // POST: api/products
+    // POST
     [HttpPost]
-    public async Task<ActionResult<Product>> CreateProduct(Product product)
+    public async Task<ActionResult<ProductResponseDto>> CreateProduct(CreateProductDto dto)
     {
-        if (product == null)
-            return BadRequest("Invalid product");
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var catExists = await _context.Categories
+            .AnyAsync(c => c.Id == dto.CategoryId);
+
+        if (!catExists)
+            return BadRequest("Ийм ангилал байхгүй");
+
+        var product = new Product
+        {
+            Name = dto.Name,
+            Price = dto.Price,
+            StockQuantity = dto.StockQuantity,
+            CategoryId = dto.CategoryId,
+            IsActive = true
+        };
 
         _context.Products.Add(product);
         await _context.SaveChangesAsync();
 
         return CreatedAtAction(nameof(GetProduct),
-            new { id = product.Id }, product);
+            new { id = product.Id },
+            new ProductResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Price = product.Price,
+                StockQuantity = product.StockQuantity,
+                CategoryName = "",
+                IsActive = product.IsActive
+            });
     }
 
-    // PUT: api/products/1
-    [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateProduct(int id, Product product)
-    {
-        if (id != product.Id)
-            return BadRequest("ID mismatch");
-
-        var existing = await _context.Products.FindAsync(id);
-        if (existing == null)
-            return NotFound("Product not found");
-
-        existing.Name = product.Name;
-        existing.Category = product.Category;
-        existing.Price = product.Price;
-        existing.StockQuantity = product.StockQuantity;
-
-        await _context.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    // DELETE: api/products/1
+    // DELETE (soft delete)
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteProduct(int id)
     {
-        var product = await _context.Products.FindAsync(id);
+        var p = await _context.Products.FindAsync(id);
 
-        if (product == null)
-            return NotFound("Product not found");
+        if (p == null) return NotFound();
 
-        _context.Products.Remove(product);
+        p.IsActive = false;
+
         await _context.SaveChangesAsync();
 
         return NoContent();
